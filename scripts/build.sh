@@ -19,6 +19,7 @@
 # The kernel must be configured (.config).  If it has not been built yet, the
 # script builds its modules first so that Module.symvers exists; otherwise the
 # resulting .ko cannot be resolved against the kernel's exported symbols.
+# On success every built .ko is copied to out/ in the source tree.
 
 set -u -o pipefail
 
@@ -32,7 +33,7 @@ note() {
 }
 
 usage() {
-	sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 KERNEL_DIR=
@@ -248,6 +249,14 @@ for mod in rk_vcodec mpp_osal; do
 	[ -f "$MPP_DIR/$mod.ko" ] || die "$mod.ko was not produced"
 done
 
+KO_OUT_DIR=$MPP_DIR/out
+rm -f "${KO_OUT_DIR:?}"/*.ko
+mkdir -p "$KO_OUT_DIR" || die "cannot create $KO_OUT_DIR"
+find "$MPP_DIR" -path "$KO_OUT_DIR" -prune -o -type f -name '*.ko' \
+	-exec cp -f {} "$KO_OUT_DIR/" \;
+[ -f "$KO_OUT_DIR/rk_vcodec.ko" ] && [ -f "$KO_OUT_DIR/mpp_osal.ko" ] ||
+	die "failed to copy modules to $KO_OUT_DIR"
+
 note "built:"
 for mod in rk_vcodec mpp_osal; do
 	vermagic=
@@ -256,3 +265,4 @@ for mod in rk_vcodec mpp_osal; do
 	fi
 	printf '  %s/%s.ko%s\n' "$MPP_DIR" "$mod" "${vermagic:+ ($vermagic)}"
 done
+note "copied:  $KO_OUT_DIR"
